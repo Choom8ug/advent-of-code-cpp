@@ -8,5 +8,7 @@ Execution time is measured on a laptop with Ubuntu 26.04.1 LTS, AMD Ryzen 7 5825
 Each solution is run 3 times and the best time is reported.
 |Problem|Complexity|Execution time, ms|
 |:---:|:---:|:---:|
-| 1 (part 1) | O(n) | 0.171862 |
-| 1 (part 2) | O(n) | 0.155882 |
+| 1-I | O(n) | 0.171862 |
+| 1-II | O(n) | 0.155882 |
+| 2-I | O(n) | 0.023594 |
+| 2-II | O(n) | 0.012553 |

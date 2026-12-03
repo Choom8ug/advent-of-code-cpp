@@ -60,9 +60,9 @@ int main()
     auto id_map_most{count_ids(ifs)};
     auto answer_most{multiply_common(id_map_most)};
     auto elapsed_most{std::chrono::steady_clock::now() - start_most};
-    std::cout << "Answer part 1 is: '" << answer_most << "'. Achieved in " << std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(elapsed_most).count() << " ms. \n";
+    std::cout << "Answer part I is: '" << answer_most << "'. Achieved in " << std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(elapsed_most).count() << " ms. \n";
 
-    // rewind input file to be parsed for part 2
+    // rewind input file to be parsed for part II
     ifs.clear();
     ifs.seekg(0);
 
@@ -70,6 +70,6 @@ int main()
     auto id_map_least{count_ids(ifs)};
     auto answer_least{multiply_common(id_map_least, false)};
     auto elapsed_least{std::chrono::steady_clock::now() - start_least};
-    std::cout << "Answer part 2 is: '" << answer_least << "'. Achieved in " << std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(elapsed_least).count() << " ms. \n";
+    std::cout << "Answer part II is: '" << answer_least << "'. Achieved in " << std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(elapsed_least).count() << " ms. \n";
     return 0;
 }
