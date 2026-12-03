@@ -1,9 +1,12 @@
 # advent-of-code-cpp
-My first attempt to participate in Advent of Code without LLM-assistance as a way of CPP and DSA practice.
-Code is compiled with `g++ 15.2.0`: `g++ main.cpp -std=c++20 -Wall -Werror -Weffc++ -Wextra -Wconversion -Wsign-conversion -O2 -o main`.
+My first attempt to participate in Advent of Code without LLM-assistance as practice for C++ and Data structures and algorithms.
+
+Compiled with `g++ 15.2.0`: `g++ main.cpp -std=c++20 -Wall -Werror -Weffc++ -Wextra -Wconversion -Wsign-conversion -O2 -o main`.
 
 ## Completed problems
-Execution time is measured on laptop with Ubuntu 26.04.1 LTS, AMD Ryzen 7 5825U, 16GB RAM.
+Execution time is measured on a laptop with Ubuntu 26.04.1 LTS, AMD Ryzen 7 5825U, 16GB RAM (plugged in). Input parsing time is included in the measured time.
+Each solution is run 3 times and the best time is reported.
 |Problem|Complexity|Execution time, ms|
 |:---:|:---:|:---:|
-| 1 | O(n) | 0.1798 |
+| 1 (part 1) | O(n) | 0.171862 |
+| 1 (part 2) | O(n) | 0.155882 |
