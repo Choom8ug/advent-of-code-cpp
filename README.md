@@ -13,4 +13,5 @@ Each solution is run 3 times and the best time is reported.
 | 1-II | O(n) | 0.155882 |
 | 2-I | O(n) | 0.023594 |
 | 2-II | O(n) | 0.012553 |
-| 3-I | O(n*row_width^2) | 0.22941 |
+| 3-I | O(height*width) | 0.250921 |
+| 3-II | O(height^3*width^3) |
