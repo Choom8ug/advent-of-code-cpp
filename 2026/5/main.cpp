@@ -2,13 +2,14 @@
 #include <chrono>
 #include <fstream>
 #include <iostream>
-#include <sstream>
+#include <numeric>
 #include <string>
 #include <string_view>
 #include <vector>
+#include <unordered_set>
 
-// [0->3] [/2] [9] [bksp] [oct] [*5] [1->9] [4] [*7]
-
+// could be placed into Operation class with encapsulation on behavior.
+// that would hide internals on which operands exists for which operations.
 enum class OperationType
 {
     replace,
@@ -21,11 +22,10 @@ enum class OperationType
 
 struct Operation
 {
-    std::string op1{};
-    std::string op2{};
+    std::size_t op1{};
+    std::size_t op2{};
     OperationType type;
 };
-constexpr char zero{'0'};
 
 std::vector<Operation> read_available_operations(std::ifstream &ifs)
 {
@@ -36,88 +36,63 @@ std::vector<Operation> read_available_operations(std::ifstream &ifs)
         std::string_view value{operation_str.substr(1, operation_str.length() - 2)};
         if (value[0] == '*')
         {
-            operations.emplace_back(std::string{value.substr(1, value.length() - 1)}, "", OperationType::multiply);
+            operations.emplace_back(std::stoul(std::string{value.substr(1, value.length() - 1)}), 0, OperationType::multiply);
         }
         else if (value[0] == '/')
         {
-            operations.emplace_back(std::string(value.substr(1, value.length() - 1)), "", OperationType::divide);
+            operations.emplace_back(std::stoul(std::string{value.substr(1, value.length() - 1)}), 0, OperationType::divide);
         }
         else if (value == "bksp")
         {
-            operations.emplace_back("", "", OperationType::pop);
+            operations.emplace_back(0, 0, OperationType::pop);
         }
         else if (value == "oct")
         {
-            operations.emplace_back("", "", OperationType::convert_octal);
+            operations.emplace_back(0, 0, OperationType::convert_octal);
         }
-        else if (value.length() == 1)
+        else if (auto convert_op{std::find(value.begin(), value.end(), '>')}; convert_op != value.end())
         {
-            operations.emplace_back(std::string{value[0]}, "", OperationType::append);
+            std::string a{value.substr(0, static_cast<std::size_t>(convert_op - value.begin() - 1))};
+            std::string b{value.substr(static_cast<std::size_t>(value.end() - convert_op + 1), value.length() - 1)};
+            operations.emplace_back(std::stoul(a), std::stoul(b), OperationType::replace);
         }
-        else // OperationType::replace
+        else
         {
-            auto op{std::find(value.begin(), value.end(), '>')};
-            std::string a{value.substr(0, static_cast<std::size_t>(op - value.begin() - 1))};
-            std::string b{value.substr(static_cast<std::size_t>(value.end() - op + 1), value.length() - 1)};
-            operations.emplace_back(a, b, OperationType::replace);
+            operations.emplace_back(std::stoul(std::string{value.substr(0, value.length())}), 0, OperationType::append);
         }
     }
     return operations;
 }
 
-constexpr std::size_t parse(const std::string &value)
-{
-    if (value.empty())
-    {
-        return 0;
-    }
-
-    std::size_t result{};
-    for (char c : value)
-    {
-        result = result * 10 + (c - '0');
-    }
-
-    return result;
-}
-
-constexpr std::string to_str(std::size_t value)
-{
-    std::array<char, 10> buffer{};
-    std::size_t pos{buffer.size()};
-
-    do
-    {
-        buffer[--pos] = '0' + static_cast<char>(value % 10);
-        value /= 10;
-    } while (value > 0);
-
-    return std::string{buffer.data() + pos, buffer.size() - pos};
-}
-
 constexpr bool applies_to_zero(const Operation &operation)
 {
-    return operation.type == OperationType::append || (operation.type == OperationType::replace && parse(operation.op1) == 0);
+    return operation.type == OperationType::append || (operation.type == OperationType::replace && operation.op1 == 0);
 }
 
-constexpr std::string replace_all(const std::string &value, const std::string &from, const std::string &to)
+constexpr std::size_t replace_all(std::size_t value, std::size_t seek, std::size_t replacement)
 {
-    if (from.empty())
+    if (value == seek)
     {
-        return "";
+        return replacement;
     }
-
-    std::size_t pos{};
-    std::string copy{value};
-    while ((pos = copy.find(from, pos)) != std::string::npos)
+    std::size_t replaced{0};
+    std::size_t place{1};
+    while (value > 0)
     {
-        copy.replace(pos, from.length(), to);
-        pos += to.length();
+        auto rem{value % 10};
+        auto operand{rem == seek ? replacement : rem};
+        replaced += operand * place;
+        value /= 10;
+        place *= 10;
     }
-    return copy;
+    return replaced;
 }
+static_assert(replace_all(456, 4, 9) == 956);
+static_assert(replace_all(456, 5, 9) == 496);
+static_assert(replace_all(456, 6, 9) == 459);
+static_assert(replace_all(11021, 1, 5) == 55025);
 
-constexpr std::string to_octal(std::size_t decimal)
+constexpr std::size_t to_octal(std::size_t decimal)
 {
     std::size_t octal{};
     std::size_t place{1};
@@ -129,74 +104,173 @@ constexpr std::string to_octal(std::size_t decimal)
         place *= 10;
     }
 
-    return to_str(octal);
+    return octal;
 }
+static_assert(to_octal(123) == 173);
+static_assert(to_octal(173) == 255);
 
-constexpr std::string append_operand(const std::string &value, const std::string &operand)
+constexpr std::size_t append_operand(std::size_t value, std::size_t operand)
 {
-    if (value.empty())
-    {
-        return value;
-    }
-    else if (value.length() == 1 && value[0] == '0')
+    if (value == 0)
     {
         return operand;
     }
-
-    return std::string{value.substr(0, value.length())} + operand;
+    return value * 10 + operand;
 }
+static_assert(append_operand(0, 9) == 9);
+static_assert(append_operand(10, 9) == 109);
+static_assert(append_operand(200, 9) == 2009);
 
-constexpr std::string evaluate_operation(const std::string &value, const Operation &operation)
+constexpr std::size_t pop(std::size_t value)
+{
+    return value / 10;
+}
+static_assert(pop(0) == 0);
+static_assert(pop(10) == 1);
+static_assert(pop(101) == 10);
+static_assert(pop(1009) == 100);
+
+constexpr bool increasing_operation(const Operation &operation)
 {
     using enum OperationType;
     switch (operation.type)
     {
-    case divide:
-        return to_str(parse(value) / parse(operation.op1));
-    case multiply:
-        return to_str(parse(value) * parse(operation.op1));
-    case pop:
-        return std::string{value.substr(0, value.length() - 1)};
-    case replace:
-        return replace_all(value, operation.op1, operation.op2);
     case append:
-        return append_operand(value, operation.op1);
+    case multiply:
     case convert_octal:
-        return to_octal(parse(value));
+        return true;
+    case replace:
+        return operation.op1 < operation.op2;
     default:
-        return "";
+        return false;
     }
 }
-constexpr std::array example_input{
-    "0",
-    "123",
-    "118",
-    "16",
-    "101",
-    "123",
-    "173",
-    "26",
-    "9",
-};
-constexpr std::array example_operations{
-    Operation{"3", "", OperationType::append},
-    Operation{"11", "", OperationType::multiply},
-    Operation{"7", "", OperationType::divide},
-    Operation{"1", "8", OperationType::replace},
-    Operation{"0", "8", OperationType::replace},
-    Operation{"", "", OperationType::convert_octal},
-    Operation{"", "", OperationType::pop},
-};
 
-static_assert(evaluate_operation(example_input[0], example_operations[0]) == "3");
-static_assert(evaluate_operation(example_input[8], example_operations[1]) == "99");
-static_assert(evaluate_operation(example_input[1], example_operations[2]) == "17");
-static_assert(evaluate_operation(example_input[4], example_operations[3]) == "808");
-static_assert(evaluate_operation(example_input[4], example_operations[4]) == "181");
-static_assert(evaluate_operation(example_input[5], example_operations[5]) == "173");
-static_assert(evaluate_operation(example_input[6], example_operations[5]) == "255");
-static_assert(evaluate_operation(example_input[7], example_operations[6]) == "2");
-static_assert(evaluate_operation(example_input[8], example_operations[6]) == "");
+constexpr std::size_t apply(std::size_t value, const Operation &operation)
+{
+    switch (operation.type)
+    {
+    case OperationType::divide:
+        return value / operation.op1;
+    case OperationType::multiply:
+        return value * operation.op1;
+    case OperationType::pop:
+        return pop(value);
+    case OperationType::replace:
+        return replace_all(value, operation.op1, operation.op2);
+    case OperationType::append:
+        return append_operand(value, operation.op1);
+    case OperationType::convert_octal:
+        return to_octal(value);
+    default:
+        return 0;
+    }
+}
+
+std::size_t sum_up_to_depth3_operations(const std::vector<Operation> &operations)
+{
+    std::unordered_set<std::size_t> values{};
+    for (const auto &operation : operations)
+    {
+        if (!applies_to_zero(operation))
+        {
+            continue;
+        }
+        std::size_t root_value{apply(0, operation)};
+        values.insert(root_value);
+        for (const auto depth2_operation : operations)
+        {
+            auto depth2_value{apply(root_value, depth2_operation)};
+            if (depth2_value == root_value)
+            {
+                continue;
+            }
+            values.insert(depth2_value);
+
+            for (const auto depth3_operation : operations)
+            {
+                auto depth3_value{apply(depth2_value, depth3_operation)};
+                if (depth3_value == depth2_value)
+                {
+                    continue;
+                }
+                values.insert(depth3_value);
+            }
+        }
+    }
+    return std::accumulate(values.begin(), values.end(), std::size_t{0});
+}
+
+void sum_max_depth_from(std::size_t parent_value, std::unordered_set<std::size_t> &values,
+                        const std::vector<Operation> &increasing_operations, const std::vector<Operation> &decreasing_operations)
+{
+    constexpr std::size_t max_microwave_value{9999};
+
+    while (true)
+    {
+        bool exhausted{true};
+        for (const auto &operation : increasing_operations)
+        {
+            auto node_value{apply(parent_value, operation)};
+            if (node_value <= max_microwave_value && !values.contains(node_value))
+            {
+                exhausted = false;
+                values.insert(node_value);
+                sum_max_depth_from(node_value, values, increasing_operations, decreasing_operations);
+            }
+        }
+        if (parent_value != 0)
+        {
+            for (const auto &operation : decreasing_operations)
+            {
+                auto node_value{apply(parent_value, operation)};
+                if (node_value <= max_microwave_value && !values.contains(node_value))
+                {
+                    exhausted = false;
+                    values.insert(node_value);
+                    sum_max_depth_from(node_value, values, increasing_operations, decreasing_operations);
+                }
+            }
+        }
+        if (exhausted)
+        {
+            break;
+        }
+    }
+}
+
+std::size_t sum_up_to_max_value_outcomes(const std::vector<Operation> &operations)
+{
+
+    std::vector<Operation> root_operations;
+    std::vector<Operation> increasing_operations;
+    std::vector<Operation> decreasing_operations;
+    for (const auto &operation : operations)
+    {
+        if (applies_to_zero(operation))
+        {
+            root_operations.push_back(operation);
+        }
+        if (increasing_operation(operation))
+        {
+            increasing_operations.push_back(operation);
+        }
+        else
+        {
+            decreasing_operations.push_back(operation);
+        }
+    }
+
+    std::unordered_set<std::size_t> values{};
+    for (std::size_t root{0}; root < root_operations.size(); ++root)
+    {
+        auto root_value{apply(0, root_operations[root])};
+        values.insert(root_value);
+
+        sum_max_depth_from(root_value, values, increasing_operations, decreasing_operations);
+    }
+    return std::accumulate(values.begin(), values.end(), std::size_t{0});
+}
 
 int main()
 {
@@ -208,22 +282,19 @@ int main()
         return 1;
     }
 
-    auto start_reach{std::chrono::steady_clock::now()};
-    auto available_operations{read_available_operations(ifs)};
-    for (auto a : available_operations)
-    {
-        std::cout << a.op1 << ' ' << a.op2 << " when applied to '0' result is: " << evaluate_operation("0", a) << '\n';
-    }
-    auto elapsed_reach{std::chrono::steady_clock::now() - start_reach};
-    std::cout << "Answer part I is: '" << 0 << "'. Achieved in " << std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(elapsed_reach).count() << " ms. \n";
+    auto start_limited_depth{std::chrono::steady_clock::now()};
+    auto available_operations_limited_depth{read_available_operations(ifs)};
+    auto sum_limited_depth{sum_up_to_depth3_operations(available_operations_limited_depth)};
+    auto elapsed_limited_depth{std::chrono::steady_clock::now() - start_limited_depth};
+    std::cout << "Answer part I is: '" << sum_limited_depth << "'. Achieved in " << std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(elapsed_limited_depth).count() << " ms. \n";
 
-    // ifs.clear();
-    // ifs.seekg(0);
+    ifs.clear();
+    ifs.seekg(0);
 
-    // auto start_long{std::chrono::steady_clock::now()};
-    // auto barcode{read_barcode(ifs)};
-    // auto min_reproduction_instructions_long{count_min_reproduction_instructions(barcode)};
-    // auto elapsed_long{std::chrono::steady_clock::now() - start_long};
-    // std::cout << "Answer part II is: '" << min_reproduction_instructions_long << "'. Achieved in " << std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(elapsed_long).count() << " ms. \n";
+    auto start_unlimited_depth{std::chrono::steady_clock::now()};
+    auto available_operations_unlimited_depth{read_available_operations(ifs)};
+    auto sum_unlimited_depth{sum_up_to_max_value_outcomes(available_operations_unlimited_depth)};
+    auto elapsed_unlimited_depth{std::chrono::steady_clock::now() - start_unlimited_depth};
+    std::cout << "Answer part II is: '" << sum_unlimited_depth << "'. Achieved in " << std::chrono::duration_cast<std::chrono::duration<double, std::milli>>(elapsed_unlimited_depth).count() << " ms. \n";
     return 0;
 }

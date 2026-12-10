@@ -17,3 +17,5 @@ Each solution is run 3 times and the best time is reported.
 | 3-II | O(height^3*width^3) | 371.891 |
 | 4-I | O(n^2) | 0.807694 |
 | 4-II | O(n^2) | 571.9 |
+| 5-I | O(n^3 * log n) | 0.030928 |
+| 5-II | O(max * n) | 2.43006 |
