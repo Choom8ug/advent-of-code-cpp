@@ -19,5 +19,5 @@ Each solution is run 3 times and the best time is reported.
 | 4-II | O(n^2) | 571.9 | |
 | 5-I | O(n^3 * log n) | 0.030928 | |
 | 5-II | O(max * n) | 2.43006 | |
-| 6-I | O(n) | 0.648074 | Complexity is assumed given the input with unique IDs (as provided). If hash collission takes place then worst-case is O(n^2). Version gased on GridMap replaced with `std::array<int>` will provide O(n) |
-| 6-II | O(n) | 0.629839 | Complexity is assumed given the input with unique IDs (as provided). If hash collission takes place then worst-case is O(n^2). Version gased on GridMap replaced with `std::array<int>` will provide O(n) |
+| 6-I | O(n) | 0.648074 | Complexity is assumed given the input with unique IDs (as provided). If hash collision takes place then worst-case is O(n^2). Version gased on GridMap replaced with `std::array<int>` will provide O(n) |
+| 6-II | O(n) | 0.629839 | Complexity is assumed given the input with unique IDs (as provided). If hash collision takes place then worst-case is O(n^2). Version gased on GridMap replaced with `std::array<int>` will provide O(n) |
